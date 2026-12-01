@@ -1,0 +1,42 @@
+# Compilados de ROS 2 (se regeneran con ./start.sh build)
+build/
+install/
+log/
+logs/
+
+# Entorno de Python de la vision (se crea en la NUC, ver MOMA_FILI/README.md)
+vision_env/
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Compilados de S32DS (el .elf final se sube aparte en firmware/)
+Debug_FLASH/
+Debug_RAM/
+Release/
+
+# Paquetes y respaldos
+*.zip
+!cad/*.zip
+*.tgz
+*.tar.gz
+*.rar
+*.7z
+
+# Video
+*.mp4
+*.mov
+*.avi
+
+# Basura del sistema
+~$*
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Credenciales: NUNCA subir
+*.env
+.env*
+credenciales*
+*token*.txt
