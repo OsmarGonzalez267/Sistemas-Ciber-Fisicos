@@ -239,7 +239,7 @@ explica la ruta crítica, cómo se nombran los archivos y cómo se usa el ERP.
 | [`01-planeacion`](proyecto-reto/01-planeacion) | carta del proyecto, plan de dirección (PMBOK), plan de trabajo, preguntas al socio formador |
 | [`02-proveeduria`](proyecto-reto/02-proveeduria) | catálogo de materiales (BOM con código ERP y tiempos de entrega) y fichas técnicas |
 | [`03-compras`](proyecto-reto/03-compras) | órdenes de compra y su registro |
-| [`04-fabricacion`](proyecto-reto/04-fabricacion) | órdenes de fabricación, hojas viajeras, tolerancias, simulación FEA de la rueda mecanum |
+| [`04-fabricacion`](proyecto-reto/04-fabricacion) | [ficha técnica del AGV](proyecto-reto/04-fabricacion/ficha-tecnica-agv.md) (dimensiones, peso, carga, materiales, motores, batería), órdenes de fabricación, hojas viajeras, tolerancias, simulación FEA de la rueda mecanum |
 | [`05-calidad`](proyecto-reto/05-calidad) | registro de controles y bitácora de evidencias |
 | [`06-documentacion`](proyecto-reto/06-documentacion) | diagramas de la celda, tablero de avance, presentaciones |
 | [`07-equipo`](proyecto-reto/07-equipo) | cómo trabaja el equipo |
