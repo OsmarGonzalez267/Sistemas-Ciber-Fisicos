@@ -1,0 +1,50 @@
+COBOT MoMa - V1 (2026-11-19)
+============================
+
+Contenido
+---------
+firmware/main.c   Firmware NXP FRDM-A-S32K344 (proyecto S32DS C:\NXP\Motores_CAN\src\main.c)
+                  - Paro de emergencia PTA17 a GND (C1 0 rpm broadcast, enclava, RECOVER)
+                  - Arranque desde GUARDADO (.home = topes)
+                  - Comando VEL=x (2.0 a 4.0 rpm), sincronizado: todos llegan juntos
+nuc/              Contenido de ~/moma_final_ws/Fili en la NUC (workspace en uso)
+                  moma_todo.launch.py, moma_moveit_bridge.py, moma_horizontal.py, moma_ir.py,
+                  moma_equipo2.rviz, src/compa_fili_pc, src/compa_fili_moveit_config
+
+Angulos de guardado (topes)
+---------------------------
+Joint_0 = 0 (marca)   Joint_1 = -107.41   Joint_2 = 152.47   Joint_3 = -126.565
+Limites URDF: J0 +/-200 | J1 -107.41..105.65 | J2 -157.24..152.1 | J3 -126.565..125
+Signos de giro: en el URDF (ejes J0 +z, J1..J3 -z); puente joint_signs = [1,1,1,1]
+
+Grabar firmware
+---------------
+S32DS: reemplazar src/main.c con firmware/main.c -> Build -> Flash (o Debug + Resume F8)
+
+Subir a la NUC (PowerShell, desde la carpeta nuc/)
+--------------------------------------------------
+tar -czf fili.tgz moma_todo.launch.py moma_moveit_bridge.py moma_horizontal.py moma_ir.py moma_equipo2.rviz src
+scp fili.tgz nucvnc@10.117.229.250:~/
+Remove-Item fili.tgz
+En la NUC (reemplaza Fili completo por esta version):
+rm -rf ~/moma_final_ws/Fili && mkdir -p ~/moma_final_ws/Fili && cd ~/moma_final_ws/Fili && tar xzf ~/fili.tgz && rm ~/fili.tgz && source /opt/ros/jazzy/setup.bash && colcon build
+
+Arrancar
+--------
+1. Bateria desconectada: poner el robot en los topes de guardado (base en su marca).
+2. NXP por USB a la NUC. Conectar bateria (no debe moverse).
+3. cd ~/moma_final_ws/Fili && source /opt/ros/jazzy/setup.bash && source install/setup.bash && ros2 launch ./moma_todo.launch.py
+
+Uso
+---
+Velocidad (en reposo):   ros2 param set /moma_moveit_bridge sync_rpm 3.0    (2.0 a 4.0, con punto)
+Coordenadas:             python3 moma_ir.py X Y Z [--ver]
+Paro por software:       ros2 service call /cobot/stop std_srvs/srv/Trigger
+Desbloquear:             ros2 service call /cobot/nxp_recover std_srvs/srv/Trigger
+Ver paro/velocidad:      ros2 topic echo /nxp/status_raw | grep ESTOP=
+
+Reglas
+------
+- Si la NXP se reinicia, el robot DEBE estar en los topes de guardado.
+- Si STATUS muestra ERR=6 o ERR=7: guardar el robot y reiniciar la NXP.
+- Para cambios nuevos: copiar V1 a V2 y trabajar ahi.

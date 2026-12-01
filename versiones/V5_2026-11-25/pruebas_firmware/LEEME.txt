@@ -1,0 +1,17 @@
+Simulador en PC del firmware Tlaloc (para probar cambios ANTES de grabar la NXP)
+================================================================================
+Compila el main.c y gripper.c REALES de ../Tlaloc_Cobot/src con drivers simulados:
+  - 4 motores GIM8108 (velocidad con atraso 0.1 s y tau 0.3 s, como el medido en el robot),
+    topes fisicos de GUARDADO, encoder de 14 bits, respuestas CAN A4/C1.
+  - UART (lo que contesta la NXP se imprime con <<, lo que manda el "puente" con >>).
+  - Boton de paro, servo del gripper y sensor de fuerza (con o sin pieza).
+El guion de sim.c hace de puente y revisa respuestas: arranque, SIM, trayectorias REAL
+seguidas, gripper, heartbeat perdido, STOP, paro fisico, motor trabado, motor sin CAN.
+
+Uso (Git Bash en la laptop):
+  py -m pip install ziglang        (una vez: compilador C para PC)
+  bash correr.sh                   corre todo; al final dice TODO OK o la falla
+  bash correr.sh ../Tlaloc_Cobot/src -q    sin imprimir el detalle
+
+Resultado 2026-11-25 con Tlaloc V3.1: 390 revisiones, TODO OK (incluye histeresis y gripper con un motor sin CAN).
+Con -v23 al final corre un guion corto que tambien acepta el firmware V2.3 (comparacion).

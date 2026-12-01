@@ -1,0 +1,134 @@
+filiV4 - MoMa (chasis + cobot 4 GDL) con MoveIt 2 y trayectorias CONTINUAS
+=============================================================================
+Actualizado: 2026-11-24. Version final del proyecto.
+Basado en filiV3 (probado en REAL el 2026-11-23), que queda intacto como respaldo.
+
+COMO FUNCIONA
+  RViz o ./demo.sh -> MoveIt -> puente V4 -> UART -> NXP (Tlaloc V2.3) -> CAN -> motores
+  El puente manda TODA la trayectoria de una vez y la NXP la sigue continua,
+  ajustando la velocidad de los 4 motores cada ~30-60 ms. Solo se detiene al final.
+
+ANTES DE CADA SESION
+  1. Brazo en GUARDADO, apoyado en sus topes.
+  2. Reiniciar la NXP (boton reset o desconectar/conectar el USB).
+     La NXP no tiene posicion absoluta: al arrancar toma la posicion del brazo como
+     GUARDADO. Si se reinicia con el brazo en otro lado, todas las posiciones quedan mal.
+  No hace falta reiniciarla entre movimientos: solo al prender el sistema.
+
+USO
+  Terminal 1 (todo el sistema):
+    cd ~/moma_final_ws/filiV4
+    ./arrancar.sh                 SIM: la NXP simula, el brazo NO se mueve
+    ./arrancar.sh real            REAL: trayectorias seguidas, sin desbloquear entre ellas
+    ./arrancar.sh real latch      REAL: STOP al terminar cada una (recover manual)
+    Ctrl+C para salir.
+
+  Terminal 2 (ordenes rapidas):
+    ./cobot.sh estado             posicion, velocidad y corriente de los 4 motores
+    ./cobot.sh recover            desbloquear la NXP despues de un STOP, falla o paro
+    ./cobot.sh stop               paro por software (frena y bloquea)
+
+  Terminal 2 (demo con posiciones guardadas):
+    ./demo.sh                     rutina "demo" una vez
+    ./demo.sh demo 3              la rutina "demo" 3 veces seguidas
+    ./demo.sh ir vertical         ir a una sola posicion
+    ./demo.sh grabar mesa_1       guardar la posicion ACTUAL del brazo como "mesa_1"
+    ./demo.sh lista               ver posiciones y rutinas
+    Las posiciones y rutinas estan en demo_posiciones.yaml (se edita a mano).
+    Ctrl+C detiene el brazo.
+
+  En RViz (panel MotionPlanning):
+    - Velocity Scaling y Accel. Scaling en 1.00.
+    - Goal State: "guardado" o "home_vertical" para ir a esas posiciones.
+    - Obstaculos: pestana Scene Objects, con 3-5 cm de margen.
+
+  Opciones extra:    vel:=12  err_max:=1.0  colision:=false  port:=/dev/ttyACM1
+  Ver TODO (sin filtro):  ./arrancar.sh completo
+  La salida completa de cada sesion queda en logs/ (ultimas 15).
+
+PARO ENCLAVADO (igual en todos los modos)
+  Cualquier falla, cancelacion, ./cobot.sh stop, Ctrl+C de la demo o el paro fisico
+  frena los 4 motores y deja la NXP BLOQUEADA. No se mueve hasta ./cobot.sh recover.
+  Lo unico que cambia con "latch" es si TAMBIEN se bloquea al terminar bien.
+
+QUE VAS A VER EN LA TERMINAL
+  ✔ Puente V4 listo | modo REAL ... | 18 deg/s | colision SI | trayectorias seguidas
+  ✔ Firmware de la NXP: Tlaloc V2.3
+  ✔ NXP conectada | M1 +0.00  M2 -107.41  M3 +152.47  M4 -126.56 | GUARDADO | lista
+  ✔ MoveIt listo
+  ✔ RViz listo: planea con Plan y ejecuta con Execute
+  ▶ Trayectoria: 8.5 s (44 puntos, x1.17 mas lento que MoveIt) | error previsto 1.1 deg | ...
+      Cargada en 1.4 s. MOVIENDO...
+  ✔ llego en 8.6 s (confirmado con los 4 encoders). Lista para la siguiente.
+      control C1 cada 35 ms (max 70 ms) | error de seguimiento medido 0.9 deg (previsto 1.1, ...)
+
+  La ultima linea sirve para afinar: si el error MEDIDO queda muy por debajo del
+  previsto, se puede subir err_max (p.ej. err_max:=1.5) y los movimientos salen
+  mas cortos. Si se acerca a 2.5, bajar vel.
+
+CONTENIDO
+  arrancar.sh            arranque en una terminal (revisa todo antes de lanzar)
+  cobot.sh               estado / recover / stop
+  demo.sh                rutinas de demo
+  demo_posiciones.yaml   posiciones y rutinas de la demo
+  moma_V4.launch.py      puente + robot_state_publisher + move_group + RViz
+  nodos/
+    moma_moveit_bridge_V4.py     puente de trayectorias continuas (el que se usa)
+    moma_moveit_bridge_base.py   puente V2 probado, SIN CAMBIOS (telemetria, STOP, RECOVER)
+    ruedas_tf.py                 ruedas en 0 rad para el modelo
+  herramientas/
+    consola.py           vista limpia de la terminal (la usa arrancar.sh)
+    cobot.py             lo usa cobot.sh
+    demo.py              lo usa demo.sh
+    prueba_uart.py       PING a la NXP (con el launch APAGADO)
+    leer_encoders.py     STATUS cada 1.5 s, sin mover nada (con el launch APAGADO)
+  src/                   workspace ROS 2
+    amr_description      chasis (URDF + mallas)
+    compa_fili_pc        brazo (URDF + mallas)
+    moma_description     union chasis + brazo
+    moma_moveit_config   MoveIt (grupo "brazo")
+  firmware/main_Tlaloc_V2.3.c    firmware de la NXP (grabar este)
+
+  Las mallas STL no van en el .tgz: arrancar.sh las copia de filiV3/filiVS si faltan.
+
+CAMBIOS RESPECTO A filiV3
+  Firmware Tlaloc V2.3 (sobre V2.2; paros, RECOVER y SYNC4 sin cambios):
+  - Con una trayectoria activa el lazo casi no espera: la velocidad C1 se actualiza
+    cada ~30-60 ms en vez de ~130 ms (ya no se notan los "puntos").
+  - Tope 4 RPM (24 deg/s), rampa 3 RPM/s, Kp 3/s.
+  - El heartbeat devuelve las 4 posiciones; TRJ_STATS al terminar; comando VERSION.
+  Puente V4:
+  - Por defecto queda listo al terminar cada trayectoria (antes: STOP + recover).
+  - 18 deg/s (antes 8). No pide STATUS durante el movimiento (frenaba a la NXP):
+    RViz se actualiza con las posiciones del heartbeat (5 veces por segundo).
+  - Mide el error de seguimiento real y el periodo real del control.
+  - No acepta trayectorias si la NXP no tiene Tlaloc V2.3.
+  MoveIt: 18 deg/s y 8 deg/s^2.
+  Nuevo: demo.sh + demo_posiciones.yaml.
+
+LIMITES (iguales en todo el sistema)
+  Posicion (deg):  J0 -200..200   J1 -107.41..105.65   J2 -157.24..152.10   J3 -126.565..125
+  MoveIt:  18 deg/s y 8 deg/s^2
+  Puente:  18 deg/s (tope 20). Antes de mandar simula el control de la NXP (con un
+           motor ajustado al atraso medido) y alarga el tiempo, sin cambiar el camino,
+           si el error previsto pasa de 1.2 deg.
+  NXP:     24 deg/s y 18 deg/s^2; para si un motor se separa mas de 2.5 deg de la curva.
+
+COLISIONES
+  - MoveIt solo esquiva lo que esta en la escena: agrega los objetos en RViz.
+  - Antes de mover, el puente revisa la curva que de verdad seguira la NXP contra
+    la escena (cada <= 1 grado). Si algo choca, NO se mueve y dice con que.
+  - Objetos que se muevan durante la trayectoria NO se detectan: paro fisico.
+
+SI ALGO FALLA (el mensaje en pantalla dice que hacer)
+  "La NXP tiene Tlaloc V2.2 ..."             -> grabar firmware/main_Tlaloc_V2.3.c
+  "NXP en paro: M2 no siguio la referencia"  -> casi siempre la NXP no se reinicio con
+                                                el brazo en GUARDADO. Si se repite: vel:=12
+  "La NXP esta bloqueada"                    -> ./cobot.sh recover
+  "tardaria XX s y el maximo es 60 s"        -> sliders de RViz en 1.0 o dividir el movimiento
+  "La NXP no contesta STATUS"                -> revisar USB y reiniciar la NXP (en GUARDADO)
+  "moma_moveit_config viene de ..."          -> ~/.bashrc carga otro workspace; terminal limpia
+  "Start state ... in collision" (MoveIt)    -> el brazo toca algo en la escena; revisar objetos
+  "start point deviates from current robot state" -> volver a dar Plan (RViz planeo desde
+                                                un estado viejo)
+  Demo: "esa posicion choca ..."             -> cambiar o volver a grabar esa posicion

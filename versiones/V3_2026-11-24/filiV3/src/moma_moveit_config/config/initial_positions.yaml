@@ -1,0 +1,7 @@
+# Default initial positions for COMPA_FILI_COMPLETOURDF's ros2_control fake system
+
+initial_positions:
+  Joint_0: 0
+  Joint_1: 0
+  Joint_2: 0
+  Joint_3: 0

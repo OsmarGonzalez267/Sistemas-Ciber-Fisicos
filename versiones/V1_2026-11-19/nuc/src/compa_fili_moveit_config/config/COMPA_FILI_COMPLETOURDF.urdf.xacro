@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="COMPA_FILI_COMPLETOURDF">
+    <xacro:arg name="initial_positions_file" default="initial_positions.yaml" />
+
+    <!-- Import COMPA_FILI_COMPLETOURDF urdf file -->
+    <!-- ALINEADO = misma geometria que MOVEIT_PC pero con meshes package:// (MOVEIT_PC apunta a /home/perlax/...) -->
+    <xacro:include filename="$(find compa_fili_pc)/urdf/COMPA_FILI_ALINEADO.urdf" />
+
+    <!-- Import control_xacro -->
+    <xacro:include filename="COMPA_FILI_COMPLETOURDF.ros2_control.xacro" />
+
+
+    <xacro:COMPA_FILI_COMPLETOURDF_ros2_control name="FakeSystem" initial_positions_file="$(arg initial_positions_file)"/>
+
+</robot>

@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Vista limpia de 'ros2 launch' para filiV5.
+
+Lee la salida completa del launch por la entrada estandar y muestra solo lo
+importante (puente, MoveIt listo, errores reales). El log completo lo guarda
+arrancar.sh con 'tee' en logs/.
+
+Uso (lo hace arrancar.sh):  ros2 launch ... 2>&1 | tee -i log | python3 consola.py
+"""
+import re
+import signal
+import sys
+import time
+
+# Ctrl+C lo maneja ros2 launch; este filtro termina cuando se cierra la tuberia.
+signal.signal(signal.SIGINT, signal.SIG_IGN)
+try:
+    sys.stdin.reconfigure(errors='replace')   # basura en la UART no debe tumbar el filtro
+except AttributeError:
+    pass
+
+COLOR = sys.stdout.isatty()
+try:
+    '✔✖⚠▶■•'.encode(sys.stdout.encoding or 'ascii')
+    SIMBOLOS = {}
+except UnicodeEncodeError:   # terminal sin UTF-8: letras
+    SIMBOLOS = {'✔': 'OK', '✖': 'X', '⚠': '!', '▶': '>', '■': '#', '•': '-'}
+
+
+def c(codigo, texto):
+    for s, r in SIMBOLOS.items():
+        texto = texto.replace(s, r)
+    return f'\033[{codigo}m{texto}\033[0m' if COLOR else texto
+
+
+VERDE, ROJO, AMARILLO, CIAN, GRIS, NEGRITA = '32', '31', '33', '36', '90', '1'
+
+RE_NODO = re.compile(r'^\[(?P<proc>[\w\-]+?)-\d+\] \[(?P<lvl>DEBUG|INFO|WARN|ERROR|FATAL)\] '
+                     r'\[[\d.]+\] \[(?P<logger>[^\]]+)\]: (?P<msg>.*)$')
+RE_CRUDO = re.compile(r'^\[(?P<proc>[\w\-]+?)-\d+\] (?P<msg>.*)$')
+RE_LAUNCH = re.compile(r'^\[(?P<lvl>INFO|WARNING|ERROR)\] \[(?P<src>[^\]]+)\]: (?P<msg>.*)$')
+
+# Mensajes del puente base (V2) que el puente V5 ya dice mejor
+PUENTE_OCULTAR = ('Serial abierto:', 'Puente listo en modo', 'Parada ya pendiente',
+                  'DESBLOQUEADA.', 'SIGUE BLOQUEADA.')
+# Errores de MoveIt/RViz que solo repiten lo que ya explico el puente, o son inofensivos
+OCULTAR_ERRORES = ('/recognize_objects not available', 'No 3D sensor plugin',
+                   'MoveGroupInterface::execute() failed',
+                   'MoveGroupInterface::move() failed', 'Failed to send trajectory part',
+                   'Goal was rejected by server', 'reports status ABORTED',
+                   'failed with error PATH_TOLERANCE_VIOLATED', 'Execution request aborted')
+SIN_PLAN = ('Unable to solve the planning problem', 'No motion plan found',
+            'Planning failed', 'MoveGroupInterface::plan() failed')
+
+estado = {'cerrando': False, 'sin_plan': 0.0}
+
+
+def hora():
+    return c(GRIS, time.strftime('%H:%M:%S'))
+
+
+def mostrar(simbolo, texto, color=None):
+    for sim, letra in SIMBOLOS.items():
+        simbolo = simbolo.replace(sim, letra)
+    s = f'{simbolo} {texto}' if simbolo else f'  {texto}'
+    print(f'{hora()} {c(color, s) if color else s}', flush=True)
+
+
+def puente(lvl, msg):
+    if msg.startswith(PUENTE_OCULTAR):
+        return
+    if msg.startswith('> '):
+        mostrar(c(CIAN, '▶'), c(NEGRITA, msg[2:]))
+    elif msg.startswith('OK:'):
+        mostrar(c(VERDE, '✔'), msg[3:].strip(), VERDE)
+    elif msg.startswith('X '):
+        mostrar(c(ROJO, '✖'), msg[2:], ROJO)
+    elif msg.startswith('  '):
+        mostrar('', msg.strip(), GRIS)
+    elif lvl in ('ERROR', 'FATAL'):
+        mostrar(c(ROJO, '✖'), msg, ROJO)
+    elif lvl == 'WARN':
+        mostrar(c(AMARILLO, '⚠'), msg, AMARILLO)
+    elif msg.startswith(('Puente V5 listo', 'NXP conectada', 'NXP desbloqueada',
+                         'Firmware de la NXP', 'Gripper conectado')):
+        mostrar(c(VERDE, '✔'), msg)
+    elif msg.startswith('NXP: '):
+        mostrar('', msg, GRIS)      # respuesta suelta de la NXP (raro en V5)
+    else:
+        mostrar('•', msg)
+
+
+def moveit_o_rviz(proc, lvl, msg):
+    if 'Ready to take commands for planning group' in msg and proc.startswith('rviz'):
+        mostrar(c(VERDE, '✔'), 'RViz listo: planea con Plan y ejecuta con Execute')
+        return
+    if any(s in msg for s in SIN_PLAN):
+        ahora = time.monotonic()
+        if ahora - estado['sin_plan'] > 2.0:
+            mostrar(c(ROJO, '✖'), 'MoveIt no encontro un camino: prueba otro objetivo o '
+                    'Plan otra vez', ROJO)
+        estado['sin_plan'] = ahora
+        return
+    if lvl in ('ERROR', 'FATAL') and not any(s in msg for s in OCULTAR_ERRORES):
+        mostrar(c(ROJO, '✖'), f'{proc}: {msg}', ROJO)
+
+
+def linea_cruda(proc, msg):
+    if proc.startswith('move_group') and 'You can start planning now' in msg:
+        mostrar(c(VERDE, '✔'), 'MoveIt listo')
+    elif proc.startswith('moma_bridge') and msg.strip():
+        mostrar('', msg.strip(), GRIS)   # print/traceback del puente: siempre visible
+
+
+def linea_launch(lvl, src, msg):
+    if 'user interrupted' in msg:
+        estado['cerrando'] = True
+        mostrar(c(AMARILLO, '■'), 'Cerrando (Ctrl+C)...', AMARILLO)
+    elif src == 'launch.user' and not estado['cerrando']:
+        mostrar(c(AMARILLO, '⚠'), msg, AMARILLO)
+    elif lvl == 'ERROR' and not estado['cerrando']:
+        if 'process has died' in msg:
+            mostrar(c(ROJO, '✖'), f'Se cerro {src} inesperadamente ({msg.split(",")[1].strip()})',
+                    ROJO)
+        elif 'Caught exception' in msg:
+            mostrar(c(ROJO, '✖'), msg.split(':', 1)[-1].strip(), ROJO)
+        else:
+            mostrar(c(ROJO, '✖'), msg, ROJO)
+
+
+def main():
+    for bruto in sys.stdin:
+        linea = bruto.rstrip('\n')
+        if linea.startswith('^C'):
+            linea = linea[2:]
+        if not linea.strip():
+            continue
+        m = RE_NODO.match(linea)
+        if m:
+            proc, lvl, msg = m.group('proc'), m.group('lvl'), m.group('msg')
+            if proc.startswith('moma_bridge'):
+                if lvl != 'DEBUG':
+                    puente(lvl, msg)
+            elif proc.startswith(('move_group', 'rviz')):
+                moveit_o_rviz(proc, lvl, msg)
+            elif lvl in ('ERROR', 'FATAL') and not estado['cerrando']:
+                mostrar(c(ROJO, '✖'), f'{proc}: {msg}', ROJO)
+            continue
+        m = RE_LAUNCH.match(linea)
+        if m:
+            linea_launch(m.group('lvl'), m.group('src'), m.group('msg'))
+            continue
+        m = RE_CRUDO.match(linea)
+        if m:
+            linea_cruda(m.group('proc'), m.group('msg'))
+            continue
+        print(linea, flush=True)   # texto propio del launch (sin prefijo)
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (BrokenPipeError, KeyboardInterrupt):
+        pass

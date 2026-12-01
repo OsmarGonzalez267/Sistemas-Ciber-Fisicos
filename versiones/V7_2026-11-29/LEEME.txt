@@ -1,0 +1,57 @@
+Cobot MoMa V7 (2026-11-29) - Tlaloc V3.1-NC: paro invertido + boton RECOVER
+============================================================================
+Cambios contra V5 (Tlaloc V3.1):
+  1) el paro en PTA17 ahora es normalmente cerrado (abajo).
+  2) boton fisico de RECOVER en PTB20 (al final).
+
+  ANTES (V3.1):    PTA17 suelto = normal,  PTA17 a GND = PARO
+  AHORA (V3.1-NC): PTA17 a GND = normal,   PTA17 sin GND = PARO
+                   (boton presionado, cable cortado o suelto -> para: falla segura)
+
+En el codigo: src/main.c  #define ESTOP_NIVEL_ACTIVO 1U  (antes 0U). Pull-up interno igual.
+PTA17 no aparece en el .mex: se configura por registro en EStop_Init() (MSCR[17]).
+Todo lo demas (TRJ, STOP/RECOVER, gripper, protocolo UART) es identico.
+VERSION sigue respondiendo 3.1 -> filiV5 en la NUC NO se cambia.
+
+CABLEADO
+  PTA17 --- contacto NC del boton de paro --- GND de la NXP
+  (Si el boton solo tiene NA, no sirve: con NA el pin queda sin GND y el robot queda en paro.)
+
+GRABAR
+  Opcion A: grabar Tlaloc_V3.1-NC.elf directo (ya compilado).
+  Opcion B: en S32DS importar Tlaloc_Cobot ("Copy projects into workspace"), compilar y grabar.
+  Al arrancar la terminal debe decir:
+    TLALOC V3.1: BRAZO TRJ + GRIPPER (PARO NC EN PTA17, RECOVER EN PTB20)
+
+PROBAR (sin mover el brazo, con terminal_nxp.py o arrancar.sh en SIM)
+  1. Boton SIN presionar (PTA17 con GND) -> STATUS: sin paro.
+  2. Presionar boton -> "ALERTA PARO DE EMERGENCIA PTA17 ..."
+  3. Soltar boton -> "PARO LIBERADO: BOTON SUELTO; USAR RECOVER" -> RECOVER -> ok.
+  4. Desconectar el cable de PTA17 -> tambien debe dar ALERTA PARO.
+  Si al encender sale ALERTA PARO de inmediato: el pin no tiene GND (revisar cable / contacto NC).
+
+BOTON RECOVER (PTB20)
+  Cableado: PTB20 --- boton NA (push normal) --- GND. Pull-up interno, sin resistencia externa.
+  Hace EXACTAMENTE lo mismo que mandar RECOVER por la terminal (mismas revisiones: motores
+  quietos, datos frescos, paro soltado). Si no es seguro responde "ERR RECOVER ..." igual.
+  Antirrebote 50 ms; un RECOVER por cada apretada (hay que soltar para repetir).
+  Si el boton esta apretado al encender, se ignora hasta que se suelte.
+  En el codigo: src/main.c  BTNREC_* (defines), BtnRecover_Init(), BtnRecover_Servicio().
+  Como PTA17, no esta en el .mex: se configura por registro (MSCR[52]).
+
+  Prueba: apretar PARO -> ALERTA PARO; soltarlo -> PARO LIBERADO; apretar RECOVER ->
+          "BOTON RECOVER PTB20" + "RECOVER OK". Con el paro apretado, RECOVER debe dar
+          "ERR RECOVER: PARO DE EMERGENCIA PRESIONADO".
+
+PUENTE (moma_samuel_v2, NUC ~/moma_samuel_v2) - parche para el boton RECOVER
+  moma_samuel_v2/nodes/arm_bridge.py: si llega "RECOVER OK" que el puente no pidio (boton PTB20),
+  el puente tambien queda LISTO (antes seguia en FALLO y rechazaba Execute) y lo avisa en T1.
+  Instalar (ya instalado 2026-11-29):
+    scp "...\V7_2026-11-29\moma_samuel_v2\nodes\arm_bridge.py" nucvnc@192.168.3.9:~/moma_samuel_v2/nodes/
+  Sin build: el launch corre nodes/arm_bridge.py directo.
+
+ARRANQUE QUE FUNCIONO (2026-11-29 14:02, todo OK: brazo, gripper, camara, ruedas, LiDAR, Nav2)
+  ./start.sh arm_port:=/dev/serial/by-id/usb-P_E_Microcomputer_Systems_P_E_USB_MULTILINK_PEMAEAA38-if00 wheel_port:=/dev/serial/by-id/usb-P_E_Microcomputer_Systems_P_E_USB_MULTILINK_PEM0EA938-if00 camera_device:=/dev/video0
+  - Camara: usar /dev/videoN (el de index0); usb_cam NO acepta la ruta /dev/v4l/by-id.
+  - nucvnc ya esta en el grupo video; en terminales viejas: newgrp video.
+  - Terminal en el escritorio de la NUC (VNC); por SSH RViz no abre (export DISPLAY=:0).

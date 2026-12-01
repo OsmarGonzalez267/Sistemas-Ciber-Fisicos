@@ -1,0 +1,40 @@
+Cobot MoMa V6 (2026-11-27) - objetivos X Y Z con gripper horizontal y camara boca arriba
+========================================================================================
+Se usa SOBRE filiV5 (V5_2026-11-25) y firmware Tlaloc V3.1: no cambia nada mas.
+
+QUE HAY AQUI
+  herramientas/moma_horizontal.py   nodo: punto X Y Z -> 4 angulos -> MoveIt -> puente V5
+  herramientas/moma_ir.py           manda un punto desde la terminal
+
+COORDENADAS
+  Metros desde el CENTRO DEL CHASIS (amr_base_link: centro entre las 4 ruedas, a la altura de
+  su eje = 8.45 cm sobre el piso). X frente (hacia donde queda el gripper en GUARDADO),
+  Y izquierda, Z arriba. (base_link del URDF esta girado 164 grados y fuera del eje: no se usa.)
+
+DESFASES DEL GRIPPER REAL (parametros)
+  ajuste_z        +0.015  el brazo llega 1.5 cm MAS ARRIBA de la Z escrita
+  avance_gripper   0.06   Tool_0 se queda 6 cm ATRAS del punto, sobre la direccion del gripper
+                          (al cerrar, el gripper avanza y llega al punto)
+  Cambiar al lanzar, p.ej.: python3 herramientas/moma_horizontal.py --ros-args -p ajuste_z:=0.02 -p avance_gripper:=0.05
+  Con los desfases, GUARDADO se reporta en (0.338, 0.012, 0.464).
+
+OTROS PARAMETROS
+  camara_signo 1   descarta la solucion volteada (J0 ~180 y brazo hacia atras = camara de cabeza).
+                   Si en el robot la camara sale de cabeza: -p camara_signo:=-1.0  (0 = no revisar)
+  origen_xyz [0,0,0]  origen de las coordenadas (base del brazo seria [-0.0845, 0.0, 0.1062])
+  velocidad 1.0, grupo brazo, limites de Tlaloc.
+
+INSTALAR (PowerShell en la laptop)
+  scp "C:\Users\osmar\OneDrive\Documentos\Tec de Monterrey\CiberFisicos\Cobot_MoMa\V6_2026-11-27\herramientas\moma_horizontal.py" "C:\Users\osmar\OneDrive\Documentos\Tec de Monterrey\CiberFisicos\Cobot_MoMa\V6_2026-11-27\herramientas\moma_ir.py" nucvnc@10.117.229.250:~/moma_final_ws/filiV5/herramientas/
+
+USAR (NUC, todo dentro de ~/moma_final_ws/filiV5)
+  T1: ./arrancar.sh real            (debe decir Tlaloc V3.1 y Gripper conectado)
+  T2: source /opt/ros/jazzy/setup.bash && source install/setup.bash && python3 herramientas/moma_horizontal.py
+  T3: source /opt/ros/jazzy/setup.bash
+      python3 herramientas/moma_ir.py 0.40 0.00 0.45 --ver     vista previa
+      python3 herramientas/moma_ir.py 0.40 0.00 0.45           mover
+  Desde GUARDADO el primer movimiento pasa cerca de vertical (el codo se voltea para dejar la
+  camara arriba); los siguientes puntos son cortos.
+
+PRUEBA SIN ROBOT (laptop, URDF de filiV5): 4 puntos, Tool_0 queda 6.00 cm atras del punto,
+  1.5 cm arriba, gripper horizontal y camara arriba. TODO OK. Falta probar en el robot.

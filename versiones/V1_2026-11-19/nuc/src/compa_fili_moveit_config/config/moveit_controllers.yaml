@@ -1,0 +1,24 @@
+moveit_controller_manager: moveit_simple_controller_manager/MoveItSimpleControllerManager
+
+# Nombre = cobot_arm_controller porque el puente (moma_moveit_bridge.py) atiende en
+# /cobot_arm_controller/follow_joint_trajectory
+moveit_simple_controller_manager:
+  controller_names:
+    - cobot_arm_controller
+
+  cobot_arm_controller:
+    type: FollowJointTrajectory
+    action_ns: follow_joint_trajectory
+    default: true
+    joints:
+      - Joint_0
+      - Joint_1
+      - Joint_2
+      - Joint_3
+
+# El puente solo ejecuta el punto final con la velocidad del firmware:
+# - tolerancia de inicio mas holgada (0.05 rad ~ 3 deg) por el asentamiento de Joint_1
+# - sin monitoreo de duracion (la NXP tarda mas que el tiempo que calcula MoveIt)
+trajectory_execution:
+  allowed_start_tolerance: 0.05
+  execution_duration_monitoring: false

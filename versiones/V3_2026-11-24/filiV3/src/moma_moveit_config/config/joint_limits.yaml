@@ -1,0 +1,41 @@
+# filiV3: limites REALES del cobot con el puente V3 (TRJ continuo).
+#   max_velocity     0.1396 rad/s = 8.0 deg/s   (puente trj_vel_deg_s=8;  NXP 12 deg/s)
+#   max_acceleration 0.0785 rad/s^2 = 4.5 deg/s^2 (puente trj_acel_deg_s2=5; NXP 6 deg/s^2)
+# Con escalas 1.0, MoveIt planea justo lo que el robot puede seguir y el puente
+# casi no tiene que alargar el tiempo (factor ~1.0 en el log "V3: ...").
+# Posiciones = URDF (J0 +-200, J1 -107.41..105.65, J2 -157.24..152.10, J3 -126.565..125 deg).
+default_velocity_scaling_factor: 1.0
+default_acceleration_scaling_factor: 1.0
+joint_limits:
+  Joint_0:
+    has_velocity_limits: true
+    max_velocity: 0.1396
+    has_acceleration_limits: true
+    max_acceleration: 0.0785
+    has_position_limits: true
+    min_position: -3.490658504
+    max_position: 3.490658504
+  Joint_1:
+    has_velocity_limits: true
+    max_velocity: 0.1396
+    has_acceleration_limits: true
+    max_acceleration: 0.0785
+    has_position_limits: true
+    min_position: -1.8746582
+    max_position: 1.8439403547
+  Joint_2:
+    has_velocity_limits: true
+    max_velocity: 0.1396
+    has_acceleration_limits: true
+    max_acceleration: 0.0785
+    has_position_limits: true
+    min_position: -2.7443557158
+    max_position: 2.6546458
+  Joint_3:
+    has_velocity_limits: true
+    max_velocity: 0.1396
+    has_acceleration_limits: true
+    max_acceleration: 0.0785
+    has_position_limits: true
+    min_position: -2.208976
+    max_position: 2.181661565

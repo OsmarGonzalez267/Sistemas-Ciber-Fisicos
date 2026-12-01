@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="COMPA_FILI_COMPLETOURDF">
+    <xacro:arg name="initial_positions_file" default="initial_positions.yaml" />
+
+    <!-- MoMa completo (moma_moveit_config): plataforma + brazo unidos en moma_description.
+         El brazo es el mismo COMPA_FILI_ALINEADO.urdf que usa compa_fili_moveit_config en la NUC. -->
+    <xacro:include filename="$(find moma_description)/urdf/moma.urdf.xacro" />
+
+    <!-- Import control_xacro -->
+    <xacro:include filename="COMPA_FILI_COMPLETOURDF.ros2_control.xacro" />
+
+
+    <xacro:COMPA_FILI_COMPLETOURDF_ros2_control name="FakeSystem" initial_positions_file="$(arg initial_positions_file)"/>
+
+</robot>

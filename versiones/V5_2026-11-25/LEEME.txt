@@ -1,0 +1,68 @@
+Cobot MoMa V5 (2026-11-25) - brazo + gripper en una sola NXP
+=============================================================
+
+QUE HAY AQUI
+  Tlaloc_Cobot/        proyecto S32DS del firmware Tlaloc V3.1 (brazo + gripper). Se graba en la NXP.
+  Tlaloc_V3.1.elf      el mismo firmware ya compilado (por si se quiere grabar directo).
+  filiV5/              workspace de la NUC (ROS 2 + MoveIt + puente V5). Ver filiV5/LEEME.txt
+  filiV5.tgz           filiV5 empaquetado para subirlo a la NUC.
+  pruebas_firmware/    simulador en PC del firmware (motores, CAN, UART, gripper) y su guion.
+
+PASOS (en este orden)
+  1. Grabar el firmware (laptop, S32DS)
+     File > Import > General > Existing Projects into Workspace > Next
+       Select root directory: esta carpeta V5_2026-11-25\Tlaloc_Cobot
+       Marcar "Copy projects into workspace" > Finish
+     Clic derecho en Tlaloc_Cobot > Build Project   (0 errores, 0 avisos)
+     Grabar como siempre (Debug Configurations > Tlaloc_Cobot_Debug_FLASH_PNE).
+     NO hace falta abrir Config Tools ni "Update Code": la configuracion generada ya
+     trae CAN + UART + PWM + ADC. Si algun dia se regenera, revisar que sigan los
+     9 pines (Pins) y los componentes Emios_Mcl_Ip, Emios_Pwm y Adc_Sar_Ip.
+
+  2. Conexiones (las mismas de antes; nada nuevo para el brazo)
+     CAN0  PTA6/PTA7 (transceptor habilitado con PTC20/PTC21)
+     UART6 por el USB de la tarjeta (115200)
+     Paro fisico  PTA17 (activo en 0)
+     Servo MG996R senal en PTB13 (eMIOS0 canal 1); alimentacion 5-6 V aparte, GND comun
+     Sensor de fuerza MF01 en PTD1 (ADC0 P0)
+
+  3. Subir filiV5 a la NUC (PowerShell en la laptop)
+     scp "C:\Users\osmar\OneDrive\Documentos\Tec de Monterrey\CiberFisicos\Cobot_MoMa\V5_2026-11-25\filiV5.tgz" nucvnc@10.117.229.250:~/
+     En la NUC:
+     cd ~/moma_final_ws && tar xzf ~/filiV5.tgz && cd filiV5 && chmod +x *.sh herramientas/*.py
+
+  4. Probar (brazo en GUARDADO y NXP reiniciada)
+     a) ./arrancar.sh                 SIM: debe decir "Tlaloc V3.1" y "Gripper conectado"
+     b) ./cobot.sh pinza              estado del gripper (otra terminal)
+     c) ./arrancar.sh real            un movimiento corto en RViz, luego varios seguidos
+     d) ./cobot.sh cerrar / abrir     con una pieza entre los dedos
+     e) ./demo.sh pinza  y  ./demo.sh  (primero en SIM, luego en REAL)
+
+FIRMWARE Tlaloc V3.1 (Tlaloc_Cobot/src)
+  main.c      brazo: CAN de motores, trayectorias TRJ, STATUS, STOP/RECOVER, paro fisico, UART
+  gripper.c   gripper: servo (PWM), sensor (ADC), cierre hasta sentir la pieza
+  gripper.h   ordenes GRIP_* y respuestas
+  Sobre V2.3: se quito lo que el sistema ya no usaba (SYNC, SYNC4, ALL, M#=, VEL, ACK,
+  INFO, CLK_STATUS, TRJ_STATUS y los movimientos B2/C3/DA01). El control de trayectorias,
+  los paros y RECOVER funcionan igual: comparado en el simulador contra V2.3 con los
+  mismos escenarios, dan los mismos errores finales, causas de paro y periodo de control.
+
+PRUEBAS HECHAS (sin robot)
+  - Compila con el mismo compilador y opciones de S32DS: 0 errores, 0 avisos.
+  - Simulador del firmware (pruebas_firmware): 390 revisiones OK (V3.1). Arranque, SIM, dos
+    trayectorias REAL seguidas, gripper (agarrar, pieza perdida, sin pieza, angulo, tara,
+    umbral), gripper cerrando durante una trayectoria, heartbeat perdido, STOP, paro
+    fisico durante trayectoria, motor trabado y motor sin CAN.
+  - Puente V5, cobot.py y demo.py: pruebas sin ROS OK.
+  Falta: probarlo en el robot real (pasos de arriba).
+
+V3.1 (2026-11-25, sobre V3.0) - solo el gripper
+  - Histeresis: agarra cuando F >= U (3 lecturas seguidas, una lectura con ruido no cuenta).
+    Si la pieza se afloja y F baja de U-H, vuelve a apretar despacio hasta U (maximo 100 us
+    mas alla del primer contacto). Entre U-H y U no hace nada (no "baila").
+    Si F baja de U/3 avisa PIEZA_PERDIDA y se queda quieto.
+    H por defecto = U/4; se cambia con GRIP_HIST=n (n menor que U).
+  - El gripper ya no se congela mientras la NXP espera a un motor por CAN.
+  Para pasar de V3.0 a V3.1: reemplazar src/main.c, src/gripper.c y src/gripper.h del proyecto
+  importado en S32DS por los de esta carpeta (o volver a importar), Build y grabar. Subir el
+  filiV5.tgz nuevo: el puente pide V3.1.

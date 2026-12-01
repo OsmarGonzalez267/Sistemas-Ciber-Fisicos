@@ -1,0 +1,101 @@
+filiV3 - MoMa (chasis + cobot 4 GDL) con MoveIt 2 y trayectorias CONTINUAS
+=============================================================================
+Actualizado: 2026-11-23. Probado en el robot: SIM y REAL desde RViz.
+Basado en ~/moma_final_ws/filiVS (que queda intacto).
+
+COMO FUNCIONA
+  RViz (Plan / Execute) -> MoveIt -> puente V3 -> UART -> NXP (Tlaloc V2.2) -> CAN -> motores
+  El puente manda TODA la trayectoria de una vez y la NXP la sigue continua,
+  ajustando la velocidad de los 4 motores cada ~100 ms. Solo se detiene al final.
+  (Antes, filiVS + puente V2 mandaba un SYNC4 cada 2 grados: ~3 s por tramo.)
+
+ANTES DE CADA SESION
+  1. Brazo en GUARDADO, apoyado en sus topes.
+  2. Reiniciar la NXP (boton reset o desconectar/conectar el USB).
+     La NXP no tiene posicion absoluta: al arrancar toma la posicion del brazo como
+     GUARDADO. Si se reinicia con el brazo en otro lado, todas las posiciones quedan mal.
+
+USO
+  Terminal 1 (todo el sistema):
+    cd ~/moma_final_ws/filiV3
+    ./arrancar.sh                 SIM: la NXP simula, el brazo NO se mueve
+    ./arrancar.sh real            REAL: al terminar cada trayectoria hay que desbloquear
+    ./arrancar.sh real nolatch    REAL: queda listo al terminar (cuando ya este probado)
+    Ctrl+C para salir.
+
+  Terminal 2 (ordenes rapidas):
+    ./cobot.sh estado             posicion, velocidad y corriente de los 4 motores
+    ./cobot.sh recover            desbloquear la NXP despues de un STOP o un paro
+    ./cobot.sh stop               paro por software
+
+  En RViz (panel MotionPlanning):
+    - Velocity Scaling y Accel. Scaling en 1.00 (ya vienen asi).
+    - Goal State: "guardado" o "home_vertical" para ir a esas posiciones.
+    - Obstaculos: pestana Scene Objects, con 3-5 cm de margen.
+
+  Opciones extra:    vel:=6.0  err_max:=1.0  colision:=false  port:=/dev/ttyACM1
+  Ver TODO (sin filtro):  ./arrancar.sh completo
+  La salida completa de cada sesion queda en logs/ (ultimas 15).
+
+QUE VAS A VER EN LA TERMINAL
+  ✔ Puente V3 listo | modo SIM ... | 8 deg/s | colision SI | bloqueo al final SI
+  ✔ NXP conectada | M1 +0.00  M2 -107.41  M3 +152.47  M4 -126.56 | GUARDADO | lista
+  ✔ MoveIt listo
+  ✔ RViz listo: planea con Plan y ejecuta con Execute
+  ▶ Trayectoria: 6.2 s (33 puntos) | error previsto 0.9 deg | colision OK (112 revisiones)
+      Cargada en 1.4 s. MOVIENDO...
+  ✔ llego en 6.4 s (confirmado con los 4 encoders). NXP bloqueada -> ./cobot.sh recover
+
+CONTENIDO
+  arrancar.sh            arranque en una terminal (revisa todo antes de lanzar)
+  cobot.sh               estado / recover / stop
+  moma_V3.launch.py      puente + robot_state_publisher + move_group + RViz
+  nodos/
+    moma_moveit_bridge_V3.py       puente de trayectorias continuas (el que se usa)
+    moma_moveit_bridge_V3_base.py  puente V2 funcional, SIN CAMBIOS (telemetria, STOP, RECOVER)
+    ruedas_tf.py                   ruedas en 0 rad para el modelo
+  herramientas/
+    consola.py           vista limpia de la terminal (la usa arrancar.sh)
+    cobot.py             lo usa cobot.sh
+    prueba_uart.py       PING a la NXP (con el launch APAGADO)
+    leer_encoders.py     STATUS cada 1.5 s, sin mover nada (con el launch APAGADO)
+  src/                   workspace ROS 2
+    amr_description      chasis (URDF + mallas)
+    compa_fili_pc        brazo (URDF + mallas)
+    moma_description     union chasis + brazo
+    moma_moveit_config   MoveIt (grupo "brazo")
+  firmware/main_Tlaloc_V2.2.c    copia del firmware grabado (sin cambios)
+
+  Las mallas STL no van en el .tgz: arrancar.sh las copia de filiVS si faltan.
+
+CAMBIOS RESPECTO A filiVS
+  - Puente V3 en lugar del V2 (trayectoria continua, no SYNC4 por tramos).
+  - URDF: el brazo se guardaba HACIA ATRAS, fuera del chasis. El montaje esta
+    girado 180 grados (moma.urdf.xacro): ahora se guarda encima del chasis hacia
+    el frente, como el robot real. El eje de Joint_0 queda en el mismo punto.
+  - joint_limits.yaml: limites reales (8 deg/s, 4.5 deg/s^2) y escalas 1.0.
+  - moveit.rviz: Velocity/Accel. Scaling en 1.0 (estaban en 0.1).
+  - SRDF: posicion "guardado" nueva.
+
+LIMITES (iguales en todo el sistema)
+  Posicion (deg):  J0 -200..200   J1 -107.41..105.65   J2 -157.24..152.10   J3 -126.565..125
+  MoveIt:  8 deg/s y 4.5 deg/s^2
+  Puente:  8 deg/s. Antes de mandar simula el control de la NXP (con un motor
+           ajustado al atraso medido) y alarga el tiempo, sin cambiar el camino,
+           si el error previsto pasa de 1.2 deg.
+  NXP:     12 deg/s; para si un motor se separa mas de 2.5 deg de la referencia.
+
+COLISIONES
+  - MoveIt solo esquiva lo que esta en la escena: agrega los objetos en RViz.
+  - Antes de mover, el puente revisa la curva que de verdad seguira la NXP contra
+    la escena (cada <= 1 grado). Si algo choca, NO se mueve y dice con que.
+  - Objetos que se muevan durante la trayectoria NO se detectan: paro fisico.
+
+SI ALGO FALLA (el mensaje en pantalla dice que hacer)
+  "NXP en paro: M2 no siguio la referencia"  -> casi siempre la NXP no se reinicio con
+                                                el brazo en GUARDADO. Si se repite: vel:=5.0
+  "La NXP esta bloqueada"                    -> ./cobot.sh recover
+  "tardaria XX s y el maximo es 60 s"        -> sliders de RViz en 1.0 o dividir el movimiento
+  "La NXP no contesta STATUS"                -> revisar USB y reiniciar la NXP (en GUARDADO)
+  "moma_moveit_config viene de ..."          -> ~/.bashrc carga otro workspace; terminal limpia
+  "Start state ... in collision" (MoveIt)    -> el brazo toca algo en la escena; revisar objetos

@@ -1,0 +1,35 @@
+default_velocity_scaling_factor: 0.1
+default_acceleration_scaling_factor: 0.1
+joint_limits:
+  Joint_0:
+    has_velocity_limits: true
+    max_velocity: 3.19
+    has_acceleration_limits: true
+    max_acceleration: 0.5
+    has_position_limits: true
+    min_position: -3.490658503988659
+    max_position: 3.490658503988659
+  Joint_1:
+    has_velocity_limits: true
+    max_velocity: 3.19
+    has_acceleration_limits: true
+    max_acceleration: 0.5
+    has_position_limits: true
+    min_position: -1.8746582  # guardado (tope) -107.41 deg
+    max_position: 1.8439403547320092
+  Joint_2:
+    has_velocity_limits: true
+    max_velocity: 3.19
+    has_acceleration_limits: true
+    max_acceleration: 0.5
+    has_position_limits: true
+    min_position: -2.744355715835884
+    max_position: 2.6546458  # 152.1 deg (tope/guardado 152.47; no pegar)
+  Joint_3:
+    has_velocity_limits: true
+    max_velocity: 3.19
+    has_acceleration_limits: true
+    max_acceleration: 0.5
+    has_position_limits: true
+    min_position: -2.2089760  # guardado (tope) -126.565 deg
+    max_position: 2.181661564992912
